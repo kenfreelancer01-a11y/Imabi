@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#b4413a">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Imabi Study Hub</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#fbfaf7;--fg:#1d1d1b;--mut:#6b6a63;--card:#fff;--bd:#e3e0d8;--ac:#b4413a;--ac2:#f6e7e5}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#161615;--fg:#ece9e1;--mut:#9a978d;--card:#1f1f1d;--bd:#33322e;--ac:#d0605a;--ac2:#3a2523}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#161615;--fg:#ece9e1;--mut:#9a978d;--card:#1f1f1d;--bd:#33322e;--ac:#d0605a;--ac2:#3a2523}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 system-ui,"Hiragino Sans","Noto Sans JP",sans-serif}
+a{color:var(--ac)}
+header{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--bd)}
+h1{font-size:17px;margin:0 auto 0 0}
+button,.btn{font:inherit;font-size:13px;background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:7px;padding:5px 10px;cursor:pointer}
+button.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.mu{color:var(--mut);font-size:13px}
+button[disabled]{opacity:.5;cursor:default}
+#sp{padding:10px 14px;border-bottom:1px solid var(--bd)}
+#sp textarea{width:100%;font:12px monospace;background:var(--card);color:var(--fg);border:1px solid var(--bd);margin-bottom:6px}
+#wrap{display:grid;grid-template-columns:minmax(280px,360px) 1fr}
+.side{position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto;padding:10px;border-right:1px solid var(--bd)}
+.tabs,#tools{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+#q{width:100%;padding:7px;border:1px solid var(--bd);border-radius:7px;background:var(--card);color:var(--fg);margin-bottom:8px;font:inherit}
+summary{cursor:pointer;padding:6px 2px;font-weight:600;display:flex;gap:6px;align-items:center}
+summary i{margin-left:auto;font-style:normal;color:var(--mut);font-weight:400;font-size:12px}
+.r{padding:4px 8px;border-radius:6px;cursor:pointer;font-size:14px;display:flex;gap:4px;align-items:center}
+.r:hover{background:var(--ac2)}.r.on{background:var(--ac2);outline:1px solid var(--ac)}
+.ct{margin-left:auto;display:flex;gap:2px}.ct button{padding:0 5px;font-size:11px}
+.gn{flex:1;min-width:0;font:inherit;padding:2px 4px;background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:5px}
+.mg{margin:2px 0 4px 8px}
+#rd{padding:14px 22px;max-width:860px;min-width:0}
+#rd pre,#rd table{display:block;overflow-x:auto}
+#rd table{border-collapse:collapse}#rd td,#rd th{border:1px solid var(--bd);padding:3px 7px}
+#rd img{max-width:100%}
+.chs{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:8px 0}
+.chs button.on{color:#fff}
+.top{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}
+@media(max-width:800px){#wrap{display:block}.side{position:static;max-height:55vh;border-right:0;border-bottom:1px solid var(--bd)}}
+</style></head><body>
+<header>
+<h1>📚 Imabi Study Hub</h1>
+<label class="btn">Nhập file .md<input id="f1" type="file" accept=".md,text/markdown" multiple hidden></label>
+<label class="btn">Nhập thư mục<input id="f2" type="file" webkitdirectory multiple hidden></label>
+<button id="bs">Cấu trúc</button><span id="msg" class="mu"></span>
+</header>
+<div id="sp" hidden>
+<textarea id="ta" rows="4" placeholder="Dán JSON cấu trúc nhóm vào đây để nhập"></textarea>
+<button id="ex">Xuất (sao chép)</button> <button id="im">Nhập</button> <button id="rs">Đặt lại theo gợi ý hệ thống</button>
+</div>
+<div id="wrap">
+<aside class="side">
+<div class="tabs"><button data-v="lvl" class="on">Theo cấp độ</button><button data-v="sys">Theo hệ thống</button><button data-v="tr">Bản dịch</button></div>
+<input id="q" placeholder="Tìm số bài, tiêu đề, nội dung…">
+<div id="tools"></div><div id="nav"></div>
+</aside>
+<main id="rd"></main>
+</div>
+<script src="marked.min.js"></script>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let L=[],G=[],view='lvl',edit=false,cur=null,merged=null,q='',rs=0,db,V={},TR=new Map(),SM=null,DL=null;
+const empty='<h2>Bắt đầu</h2><p>Bấm <b>Nhập thư mục</b> và chọn thư mục <code>imabi/</code> do script tạo ra (hoặc chọn nhiều file .md). Dữ liệu chỉ lưu trong trình duyệt này, không gửi đi đâu.</p>';
+const P=[["Hình thái","248-252,298-300","237,246,281"],
+["Trợ từ cách","12-13,16,22,27-31,62-64,75-78,104-105,129,159,162,170,192,362-364","223,261,267,270-273,280,293,306,313,325-326,332,339-340,343,349"],
+["Thái và tự/tha động từ","70,90,97-98,100,160-161,163-164,268-269,276-278,322-323","275,288-290,314-316,333,385-387,404"],
+["Aspect và dạng て","32-37,91,142,144-145,150,152,173,226,232","50,253,266,284,309,372"],
+["Danh từ hóa","104,116-119,174,191,235,257-258,263,302,304,310","198-200,249,303,341,344-345,360,370,373,402-403"],
+["Modality","93-94,109,111-114,137-139,151,153,155-156,158,165-166,227-231,260,294","143,168,193,238,274,283-285,295-297,329,350,372,374"],
+["Trợ từ nhấn mạnh","13,23,82,85-88,115,133,136,167,169,171,233-234,236,247,254-256,279,308,311-312,324,369,399","282,291,327-328,330-331,371,400"],
+["Câu phức","51-56,83-84,89,92,120,134-135,146-149,202","108,172,224,259,262,264-265,292,297,301,305,307,331,334-338,346,348,352-353,356,361,375"],
+["Từ loại bổ trợ","9,14-15,20-21,24-26,65-69,73-74,80-81,99,102-103,106-107,157,187-190,197,210-212,239,245,354-359,365-366,370,405",""],
+["Kính ngữ và ngữ dụng","59-61,121,176-186,225,367,401,407",""],
+["Cấu tạo từ","79,95-96,101,125-128,132,154,194-196,201,203,214-216,242,286-287,317-321,347,351,368,380-384,388-398,406",""],
+["Ngoài hệ thống","0-8,38-49,57-58,110,122-124,130-131,140-141,175,204-209,213,217-222,240-244,376-379,408-450",""]];
+const rg=s=>s?s.split(',').flatMap(x=>{const[a,b]=x.split('-').map(Number);return b?Array.from({length:b-a+1},(_,i)=>a+i):[a]}):[];
+function preset(){G=P.map((p,i)=>{const seen=new Set(),items=[];[[p[1],1],[p[2],0]].forEach(([s,c])=>rg(s).forEach(n=>L.filter(l=>!l.cl&&l.num===n).forEach(l=>{if(!seen.has(l.id)){seen.add(l.id);items.push({i:l.id,c})}})));return{id:'g'+i,name:'Tầng '+(i+1)+'. '+p[0],items}})}
+const idb=()=>new Promise(r=>{try{const o=indexedDB.open('imabi',2);o.onupgradeneeded=()=>{const d=o.result,n=d.objectStoreNames;if(!n.contains('l'))d.createObjectStore('l',{keyPath:'id'});if(!n.contains('m'))d.createObjectStore('m');if(!n.contains('v'))d.createObjectStore('v',{keyPath:'id'})};o.onsuccess=()=>{db=o.result;r()};o.onerror=()=>r()}catch(e){r()}});
+const tx=(st,m,f)=>new Promise(r=>{if(!db)return r();try{const t=db.transaction(st,m),x=f(t.objectStore(st));t.oncomplete=()=>r(x&&x.result);t.onerror=()=>r()}catch(e){r()}});
+const save=()=>tx('m','readwrite',s=>{s.put(G,'g')});
+const msg=t=>{$('#msg').textContent=t;setTimeout(()=>$('#msg').textContent='',4000)};
+const ns=s=>{s=s.replace(/\b([123])\b/g,(m,d)=>['','I','II','III'][d]);return /^Beginners$/i.test(s.trim())?'Beginners I':s};
+function parse(n,t){const m=t.match(/^#\s*(\d+)\.\s*(.*)/m),num=m?+m[1]:null,title=m?m[2].trim():n.replace(/\.md$/i,'');
+const st=+(n.match(/^(\d+)_/)||[0,9999])[1];let sec='Khác';const r=num!=null&&n.match(new RegExp('^\\d+_(.*?)_'+num+'_'));if(r)sec=r[1].replace(/_+/g,' ').trim();
+return{id:n,stt:st,num,title,sec:ns(sec),url:(t.match(/https?:\/\/\S+/)||[''])[0],text:t,cl:/classical|古典|琉球|okinawan/i.test(sec)}}
+async function imp(files){const fs=[...files].filter(f=>/\.md$/i.test(f.name)).sort((a,b)=>a.name.localeCompare(b.name));if(!fs.length)return msg('Không có file .md');
+const o=[],vs=[];for(const f of fs){if(/\.vi\.md$/i.test(f.name)){const x=parse(f.name.replace(/\.vi\.md$/i,'.md'),await f.text());vs.push({id:x.id,num:x.num,title:x.title,sec:x.sec,stt:x.stt,url:x.url,cl:x.cl,tr:false,text:x.text,at:Date.now()})}else o.push(parse(f.name,await f.text()))}vs.forEach(v=>V[v.id]=v);await tx('v','readwrite',s=>{vs.forEach(v=>s.put(v))});
+await tx('l','readwrite',s=>{o.forEach(x=>s.put(x))});
+o.forEach(x=>{const i=L.findIndex(l=>l.id==x.id);i<0?L.push(x):L[i]=x});L.sort((a,b)=>a.stt-b.stt||a.id.localeCompare(b.id));
+if(!G.length){preset();save()}msg('Đã nhập '+o.length+' bài'+(vs.length?', '+vs.length+' bản dịch':''));render();rdr()}
+const cap=async n=>{try{return window.claude?await claude.use(n):null}catch(e){return null}};
+const RULES='Bạn là biên dịch viên tài liệu ngữ pháp tiếng Nhật. Dịch phần giải thích tiếng Anh sang tiếng Việt tự nhiên, chính xác. Quy tắc: giữ nguyên toàn bộ tiếng Nhật (kanji, kana, romaji), định dạng markdown, bảng và link; dịch phần nghĩa tiếng Anh của câu ví dụ, giữ nguyên câu tiếng Nhật; thuật ngữ thống nhất: particle = trợ từ, voice = thái (voice), passive = bị động, causative = sai khiến, potential = khả năng, topic = chủ đề, nominalization = danh từ hóa, transitive/intransitive = tha/tự động từ; giữ nguyên các từ modality, aspect, copula; chỉ trả về bản dịch, không thêm lời dẫn hay bình luận. Nếu đây là một phần của bài dài, chỉ dịch đúng phần được gửi, không lặp lại phần khác.';
+const acts=(l,vt)=>{let h='';if(vt)h+=`<button data-a="dl" data-l="${esc(l.id)}">⬇ Tải .md</button><button data-a="orig">Xem bản gốc</button>`;else if(V[l.id])h+='<button data-a="vt">Xem bản dịch</button>';
+if(SM){const b=TR.has(l.id);h+=`<button data-a="tr" ${b?'disabled':''}>${b?'Đang dịch…':V[l.id]?'Dịch lại':'Dịch sang tiếng Việt'}</button><span id="ts" class="mu">${b?esc(TR.get(l.id)):''}</span>`}else h+='<span class="mu">Dịch tự động chỉ có khi mở trong Claude. Bạn vẫn đọc, tìm kiếm, nhóm bài và tải bản dịch đã có bình thường.</span>';return h};
+async function trans(id){const l=L.find(x=>x.id==id);if(!SM||!l||TR.has(id))return;TR.set(id,'Đang chuẩn bị…');
+const ch=[];let c='';l.text.replace(/^#.*\n+(https?:\/\/\S+\n+)?/,'').split('\n\n').forEach(p=>{if(c&&c.length+p.length>9000){ch.push(c);c=''}c+=p+'\n\n'});if(c.trim())ch.push(c);
+const out=[];let cut=false;rdr();
+try{for(let i=0;i<ch.length;i++){const s='Đang dịch phần '+(i+1)+'/'+ch.length+'…';TR.set(id,s);const e=$('#ts');if(e)e.textContent=s;
+const r=await SM(RULES+'\n\n(Phần '+(i+1)+'/'+ch.length+' của bài)\n\n'+ch[i],{cache:false});out.push(r.text);if(r.truncated)cut=true}
+V[id]={id,num:l.num,title:l.title,sec:l.sec,stt:l.stt,url:l.url,cl:l.cl,tr:cut,text:'# '+(l.num??'')+'. '+l.title+'\n\n'+l.url+'\n\n'+out.join('\n\n'),at:Date.now()};
+await tx('v','readwrite',s=>{s.put(V[id])});msg(cut?'Dịch xong nhưng có phần bị cắt, nên dịch lại':'Đã dịch xong')}
+catch(e){msg(e&&e.code=='not_granted'?'Bạn đã từ chối cho phép Claude dịch':'Lỗi dịch: '+((e&&(e.code||e.message))||''))}
+TR.delete(id);render();rdr()}
+async function dl(id){const v=V[id];if(!v)return;if(!DL){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([v.text],{type:'text/markdown'}));a.download=id.replace(/\.md$/i,'')+'.vi.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);return msg('Đã tải')}try{await DL.save({filename:id.replace(/\.md$/i,'')+'.vi.md',data:v.text});msg('Đã lưu')}catch(e){if(!e||e.code!='declined')msg('Không tải được: '+((e&&e.code)||''))}}
+const hit=l=>!q||(l.num+' '+l.title).toLowerCase().includes(q)||(q.length>2&&l.text.toLowerCase().includes(q));
+function row(l,gi,x){const core=gi!=null&&G[gi].items[x].c;
+return`<div class="r${cur==l.id?' on':''}" data-l="${esc(l.id)}">${core?'★ ':''}<b>${l.num??''}</b> ${esc(l.title)}${edit&&gi!=null?`<span class="ct"><button data-a="up" data-g="${gi}" data-x="${x}">▲</button><button data-a="dn" data-g="${gi}" data-x="${x}">▼</button><button data-a="rm" data-g="${gi}" data-x="${x}">×</button></span>`:''}${view=='tr'?`<span class="ct"><button data-a="dl" data-l="${esc(l.id)}">⬇</button></span>`:''}</div>`}
+function render(){document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v==view));
+const M=Object.fromEntries(L.map(l=>[l.id,l]));let h='';
+if(view!='sys'){const X=view=='tr'?Object.values(V).sort((a,b)=>a.stt-b.stt||a.id.localeCompare(b.id)):L;$('#tools').innerHTML=X.length?`<span class="mu">${X.length} ${view=='tr'?'bản dịch':'bài'}</span>`:'';const S=[];X.forEach(l=>{let s=S.find(a=>a.n==l.sec);if(!s)S.push(s={n:l.sec,a:[]});s.a.push(l)});
+S.forEach(s=>{const a=s.a.filter(hit);if(a.length)h+=`<details ${q||a.some(l=>l.id==cur)?'open':''}><summary>${esc(s.n)} <i>${a.length}</i></summary>${a.map(l=>row(l)).join('')}</details>`})}
+else{$('#tools').innerHTML=`<button data-a="ed" class="${edit?'on':''}">${edit?'Xong':'Chỉnh nhóm'}</button>`+(edit?'<button data-a="ng">＋ Nhóm mới</button>':'');const used=new Set();
+G.forEach((g,gi)=>{g.items.forEach(t=>used.add(t.i));const a=g.items.map((t,x)=>[M[t.i],x]).filter(([l])=>l&&hit(l));
+h+=`<details ${q||a.some(([l])=>l.id==cur)?'open':''}><summary>${edit?`<input class="gn" data-g="${gi}" value="${esc(g.name)}"><span class="ct"><button data-a="gu" data-g="${gi}">▲</button><button data-a="gd" data-g="${gi}">▼</button><button data-a="gx" data-g="${gi}">×</button></span>`:esc(g.name)}<i>${a.length}</i></summary><button class="mg" data-a="mg" data-g="${gi}">Đọc gộp cả nhóm</button>${a.map(([l,x])=>row(l,gi,x)).join('')}</details>`});
+const rest=L.filter(l=>!used.has(l.id)&&hit(l));if(rest.length)h+=`<details><summary>Chưa phân loại <i>${rest.length}</i></summary>${rest.map(l=>row(l)).join('')}</details>`}
+$('#nav').innerHTML=h||(view=='tr'?'<p class="mu">Chưa có bản dịch. Mở một bài ở tab Theo cấp độ hoặc Theo hệ thống, rồi bấm Dịch sang tiếng Việt ở phía trên bài.</p>':'<p class="mu">Chưa có bài nào.</p>')}
+const md=t=>window.marked?marked.parse(t).replace(/<script[\s\S]*?<\/script>/gi,''):'<pre>'+esc(t)+'</pre>';
+function rdr(){const R=$('#rd'),M=Object.fromEntries(L.map(l=>[l.id,l]));
+if(merged!=null&&G[merged]){const g=G[merged];R.innerHTML=`<div class="top"><h2>${esc(g.name)}</h2><button data-a="cp">Sao chép Markdown gộp</button></div>`+g.items.map(t=>M[t.i]).filter(Boolean).map(l=>`<article><h2>${l.num??''}. ${esc(l.title)}</h2>${md(l.text)}</article>`).join('<hr>')}
+else{const l=M[cur]||V[cur];const vt=view=='tr'?V[cur]:null;if(!l){R.innerHTML=L.length?'<p class="mu">Chọn một bài ở cột bên trái.</p>':empty;return}
+R.innerHTML=`<div class="top"><span class="mu">${esc(l.sec)}</span>${l.url?`<a href="${esc(l.url)}" target="_blank" rel="noopener">Bản gốc</a>`:''}${acts(l,vt)}</div><div class="chs"><b>Nhóm:</b>${G.map((g,gi)=>`<button class="${g.items.some(t=>t.i==l.id)?'on':''}" data-a="ch" data-g="${gi}">${esc(g.name)}</button>`).join('')}</div><article>${md(vt?vt.text:view=='tr'?'*Chưa có bản dịch cho bài này.*':l.text)}</article>`}
+R.querySelectorAll('article a').forEach(a=>{a.target='_blank';a.rel='noopener'});if(innerWidth<800)R.scrollIntoView()}
+async function cp(t){$('#ta').value=t;try{await navigator.clipboard.writeText(t);msg('Đã sao chép')}catch(e){$('#sp').hidden=false;$('#ta').select();msg('Hãy sao chép thủ công từ ô văn bản')}}
+function act(a,g,x,id){const mv=(r,i,d)=>{const j=i+d;if(j<0||j>=r.length)return;[r[i],r[j]]=[r[j],r[i]]};
+if(a=='tr'){trans(cur);return}if(a=='dl'){dl(id||cur);return}if(a=='vt'){view='tr';render();rdr();return}if(a=='orig'){view='lvl';render();rdr();return}
+if(a=='ed')edit=!edit;else if(a=='ng')G.push({id:'g'+Date.now(),name:'Nhóm mới',items:[]});
+else if(a=='up')mv(G[g].items,x,-1);else if(a=='dn')mv(G[g].items,x,1);else if(a=='rm')G[g].items.splice(x,1);
+else if(a=='gu')mv(G,g,-1);else if(a=='gd')mv(G,g,1);else if(a=='gx')G.splice(g,1);
+else if(a=='mg'){merged=g;cur=null;rdr();return}
+else if(a=='ch'){const it=G[g].items,i=it.findIndex(t=>t.i==cur);i<0?it.push({i:cur,c:0}):it.splice(i,1);save();render();rdr();return}
+else if(a=='cp'){cp(G[merged].items.map(t=>L.find(l=>l.id==t.i)).filter(Boolean).map(l=>l.text).join('\n\n---\n\n'));return}
+save();render()}
+const clk=e=>{const t=e.target,b=t.closest('[data-a]'),r=t.closest('.r');if(t.classList.contains('gn')){e.preventDefault();return}
+if(b){e.preventDefault();act(b.dataset.a,+b.dataset.g,+b.dataset.x,b.dataset.l)}else if(r&&r.dataset.l){cur=r.dataset.l;merged=null;render();rdr()}};
+$('#nav').onclick=$('#tools').onclick=$('#rd').onclick=clk;
+$('#nav').onchange=e=>{if(e.target.classList.contains('gn')){G[+e.target.dataset.g].name=e.target.value;save()}};
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{view=b.dataset.v;render()});
+$('#q').oninput=e=>{q=e.target.value.trim().toLowerCase();render()};
+$('#f1').onchange=$('#f2').onchange=async e=>{const f=[...e.target.files];await imp(f);e.target.value=''};
+$('#bs').onclick=()=>$('#sp').hidden=!$('#sp').hidden;
+$('#ex').onclick=()=>cp(JSON.stringify(G));
+$('#im').onclick=()=>{try{const a=JSON.parse($('#ta').value);if(!Array.isArray(a))throw 0;G=a;save();render();msg('Đã nhập cấu trúc')}catch(e){msg('JSON không hợp lệ')}};
+$('#rs').onclick=()=>{if(!rs){rs=1;msg('Bấm lần nữa để ghi đè nhóm bằng gợi ý hệ thống');setTimeout(()=>rs=0,4000);return}rs=0;preset();save();render()};
+async function seed(){try{const mf=await fetch('data-manifest.json',{cache:'no-store'});if(!mf.ok)return;const m=await mf.json();if((await tx('m','readonly',s=>s.get('ver')))===m.ver)return;msg('Đang nạp dữ liệu…');
+for(const n of m.lessons){const a=await(await fetch(n)).json();await tx('l','readwrite',s=>{a.forEach(x=>s.put(x))})}
+for(const n of m.translations){const a=await(await fetch(n)).json();await tx('v','readwrite',s=>{a.forEach(x=>s.put(x))})}
+const g=await tx('m','readonly',s=>s.get('g'));if(!(g&&g.length)){const gs=await(await fetch('data-groups.json')).json();await tx('m','readwrite',s=>{s.put(gs,'g')})}
+await tx('m','readwrite',s=>{s.put(m.ver,'ver')});msg('Đã nạp '+m.count+' bài')}catch(e){}}
+idb().then(async()=>{await seed();L=(await tx('l','readonly',s=>s.getAll()))||[];L.forEach(l=>l.sec=ns(l.sec));G=(await tx('m','readonly',s=>s.get('g')))||[];V=Object.fromEntries(((await tx('v','readonly',s=>s.getAll()))||[]).map(v=>[v.id,v]));const bad=L.filter(l=>/\.vi\.md$/i.test(l.id));if(bad.length){for(const l of bad){const oid=l.id.replace(/\.vi\.md$/i,'.md');if(!V[oid]){V[oid]={id:oid,num:l.num,title:l.title,sec:l.sec,stt:l.stt,url:l.url,cl:l.cl,tr:false,text:l.text,at:Date.now()};await tx('v','readwrite',s=>{s.put(V[oid])})}await tx('l','readwrite',s=>{s.delete(l.id)})}L=L.filter(l=>!/\.vi\.md$/i.test(l.id));G.forEach(g=>{g.items=g.items.filter(t=>!/\.vi\.md$/i.test(t.i))});await save();msg('Đã chuyển '+bad.length+' bản dịch nhập nhầm sang tab Bản dịch')};L.sort((a,b)=>a.stt-b.stt||a.id.localeCompare(b.id));render();rdr();cap('sample').then(s=>{SM=s;rdr()});cap('downloads').then(d=>{DL=d;rdr()})});
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script></body></html>
